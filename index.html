@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SkyTrack v5</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>window.L||document.write('<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"><\/script>')</script>
+<style>
+:root{--panel:rgba(11,27,58,.88);--tile:rgba(2,6,23,.5);--line:rgba(56,189,248,.16);--text:#e8eefc;--mut:#8ea0c4;--blue:#1E6FFF;--sky:#38BDF8;--amber:#F59E0B;--ok:#34d399;--bad:#fb7185}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#071126;color:var(--text);font-family:Prompt,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.mono{font-family:'JetBrains Mono',monospace}
+#map{position:fixed;inset:0;background:#0b1d3d}
+.leaflet-control-attribution,.leaflet-control-zoom{display:none!important}
+.glass{background:var(--panel);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);box-shadow:0 16px 40px -8px rgba(2,6,23,.65)}
+
+/* top bar */
+#top{position:fixed;z-index:30;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:8px;pointer-events:none}
+#top>*{pointer-events:auto}
+.logo{height:48px;padding:0 14px;border-radius:18px;display:flex;align-items:center;gap:8px;font-weight:700}
+.logo i{width:30px;height:30px;border-radius:10px;background:linear-gradient(135deg,var(--blue),var(--sky));display:grid;place-items:center;font-style:normal}
+.searchbox{position:relative;flex:1;max-width:520px}
+#q{width:100%;height:48px;border-radius:18px;padding:0 16px;color:var(--text);font:inherit;font-size:14px;outline:none}
+#q:focus{border-color:var(--sky)}
+#res{position:absolute;top:54px;left:0;right:0;border-radius:18px;padding:6px;max-height:55vh;overflow:auto;display:none}
+#res button{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:12px;font-size:13px}
+#res button:hover{background:rgba(56,189,248,.12)}
+#res small{display:block;color:var(--mut);font-size:11px}
+
+/* panel */
+#panel{position:fixed;z-index:20;left:12px;top:72px;bottom:12px;width:min(470px,calc(100% - 24px));border-radius:28px;display:flex;flex-direction:column;overflow:hidden}
+#tabs{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line)}
+#tabs button{flex:1;height:38px;border-radius:14px;font-size:12px;font-weight:600;color:var(--mut)}
+#tabs button.on{background:var(--blue);color:#fff}
+#body{flex:1;overflow:auto;padding:12px}
+@media(max-width:767px){
+  #panel{top:auto;left:0;right:0;bottom:0;width:100%;height:46vh;border-radius:28px 28px 0 0}
+  .logo b{display:none}
+}
+
+/* bento */
+.bento{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.tile{min-width:0;border-radius:22px;padding:14px;background:var(--tile);border:1px solid var(--line);text-align:left}
+button.tile{transition:transform .15s,border-color .15s}
+button.tile:hover{border-color:rgba(56,189,248,.6)}
+button.tile:active{transform:scale(.97)}
+.hero{background:linear-gradient(135deg,#0B1B3A,#1E3A8A);border-radius:26px}
+.amber{background:var(--amber);color:#0B1B3A;border:0}
+.blue{background:var(--blue);border:0}
+.s2{grid-column:span 2}.s3{grid-column:span 3}.s4{grid-column:span 4}.s6{grid-column:span 6}
+.lab{font-size:11px;opacity:.7}
+.val{font-family:'JetBrains Mono',monospace;font-weight:700;margin-top:6px}
+.chip{display:inline-block;padding:2px 8px;border-radius:8px;font-size:10px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.ok{background:rgba(52,211,153,.18);color:var(--ok)}.warn{background:rgba(245,158,11,.2);color:var(--amber)}.bad{background:rgba(251,113,133,.18);color:var(--bad)}
+.badge{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font:700 11px 'JetBrains Mono',monospace;color:#fff;flex:none}
+.row{display:flex;align-items:center;gap:8px}.between{justify-content:space-between}
+.pills{display:flex;gap:6px;overflow-x:auto;margin-top:8px}
+.pills button{padding:6px 10px;border-radius:12px;background:rgba(148,163,184,.16);font:700 12px 'JetBrains Mono',monospace;flex:none}
+.pills button:hover{background:var(--blue)}
+.bar{height:6px;border-radius:9px;background:rgba(255,255,255,.15);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--sky),var(--amber))}
+
+/* map controls */
+#ctl{position:fixed;z-index:20;right:12px;bottom:16px;display:flex;flex-direction:column;gap:8px}
+#ctl button{height:44px;padding:0 14px;border-radius:16px;font-size:13px;font-weight:600}
+@media(max-width:767px){#ctl{bottom:calc(46vh + 12px)}}
+.plane{filter:drop-shadow(0 3px 5px rgba(0,0,0,.5));transition:transform .4s}
+.tag{position:absolute;left:50%;top:26px;transform:translateX(-50%);font:700 10px 'JetBrains Mono',monospace;padding:1px 5px;border-radius:5px;background:rgba(7,17,38,.85);color:#fff;white-space:nowrap}
+.tag.sel{background:var(--amber);color:#0B1B3A}
+.bus{width:28px;height:28px;border-radius:10px;border:2px solid #fff;display:grid;place-items:center;font:700 9px 'JetBrains Mono',monospace;color:#fff}
+.ap{font:700 10px 'JetBrains Mono',monospace;color:var(--sky);background:rgba(7,17,38,.85);border:1px solid rgba(56,189,248,.4);padding:1px 5px;border-radius:6px}
+
+/* Leaflet essentials (inline so the map still lays out if the stylesheet is blocked) */
+.leaflet-pane,.leaflet-tile,.leaflet-marker-icon,.leaflet-tile-container,.leaflet-pane>svg,.leaflet-pane>canvas,.leaflet-layer{position:absolute;left:0;top:0}
+.leaflet-container{overflow:hidden;outline:0}
+.leaflet-tile,.leaflet-marker-icon{user-select:none;-webkit-user-drag:none}
+.leaflet-tile{visibility:hidden}.leaflet-tile-loaded{visibility:inherit}
+.leaflet-pane{z-index:400}.leaflet-tile-pane{z-index:200}.leaflet-overlay-pane{z-index:400}.leaflet-marker-pane{z-index:600}.leaflet-tooltip-pane{z-index:650}
+.leaflet-overlay-pane svg{max-width:none!important;max-height:none!important}
+.leaflet-zoom-animated{transform-origin:0 0}
+.leaflet-zoom-anim .leaflet-zoom-animated{transition:transform .25s cubic-bezier(0,0,.25,1)}
+.leaflet-interactive{cursor:pointer}
+.s1{grid-column:span 1}
+#cfg{position:fixed;inset:0;z-index:60;display:none;place-items:center;background:rgba(2,6,23,.7);padding:16px}
+#cfg.on{display:grid}#cfg .box{width:min(460px,100%);border-radius:26px;padding:20px;max-height:90vh;overflow:auto}
+.fld{width:100%;height:42px;border-radius:12px;padding:0 12px;background:rgba(2,6,23,.6);border:1px solid var(--line);color:var(--text);font:12px 'JetBrains Mono',monospace;margin:4px 0 12px;outline:none}
+.fld:focus{border-color:var(--sky)}
+.btn{height:40px;padding:0 16px;border-radius:13px;font-size:13px;font-weight:600;background:rgba(148,163,184,.18)}.btn.p{background:var(--blue);color:#fff}.pills button.on{background:var(--blue);color:#fff}.leaflet-grab{cursor:grab}
+.leaflet-tooltip{position:absolute;padding:4px 8px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;font-size:12px;white-space:nowrap;pointer-events:none}
+.leaflet-tooltip-pane .leaflet-tooltip{opacity:.95}
+button:focus-visible,#q:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+#map.osm .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.8) contrast(.9)}
+#panel.hide{display:none}#panel.hide~#ctl{bottom:16px}
+#msg{position:fixed;inset:0;z-index:50;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="top">
+  <button class="glass logo" onclick="home()"><i>✈</i><b>SkyTrack</b></button>
+  <div class="searchbox">
+    <input id="q" class="glass" placeholder="ค้นหาเที่ยวบิน (TG102), สนามบิน (BKK), สายรถ (A1)..." autocomplete="off">
+    <div id="res" class="glass"></div>
+  </div>
+</div>
+
+<aside id="panel" class="glass">
+  <div id="tabs">
+    <button data-t="radar" class="on" onclick="tab('radar')">เรดาร์</button>
+    <button data-t="board" onclick="tab('board')">สนามบิน</button>
+    <button data-t="shuttle" onclick="tab('shuttle')">รถรับส่ง</button>
+    <button data-t="saved" onclick="tab('saved')">♡ บันทึก</button>
+  </div>
+  <div id="body"></div>
+  <div style="padding:6px 14px;font-size:10px;color:var(--mut);border-top:1px solid var(--line)">แผนที่: Esri, OpenStreetMap · ข้อมูลเครื่องบิน: <span id="src">จำลอง (กำลังเชื่อมต่อ ADS-B)</span></div>
+</aside>
+
+<div id="cfg" onclick="if(event.target===this)cfg(false)"><div class="box glass">
+  <div class="row between" style="margin-bottom:14px"><b style="font-size:16px">ตั้งค่า API Key</b><button class="btn" onclick="cfg(false)">✕</button></div>
+  <label class="lab">AviationStack Key (เที่ยวบินพร้อมต้นทาง-ปลายทาง)</label>
+  <input id="k-av" class="fld" type="password" placeholder="วางคีย์ที่นี่" autocomplete="off">
+  <label class="lab">MapTiler Key (แผนที่ความละเอียดสูง ไม่บังคับ)</label>
+  <input id="k-mt" class="fld" type="password" placeholder="วางคีย์ที่นี่" autocomplete="off">
+  <p class="lab" style="line-height:1.6;margin-bottom:12px">คีย์เก็บไว้ในเบราว์เซอร์ของคุณเท่านั้น ไม่ได้เขียนลงไฟล์นี้ แผนฟรีของ AviationStack มีโควตาจำกัดต่อเดือน จึงโหลดเฉพาะตอนเปิดหน้า กดบันทึก หรือกดโหลดใหม่ ไม่ดึงอัตโนมัติ</p>
+  <div id="cfgmsg" style="min-height:20px;font-size:12px;color:var(--amber);margin-bottom:10px"></div>
+  <div class="row" style="flex-wrap:wrap"><button class="btn p" onclick="saveKeys()">บันทึก</button><button class="btn" onclick="liveAV(true)">โหลดเที่ยวบินใหม่</button><button class="btn" onclick="clearKeys()">ลบคีย์</button></div>
+</div></div>
+
+<div id="ctl">
+  <button class="glass" onclick="cfg(true)">🔑 ใส่ API Key</button>
+  <button class="glass" onclick="document.getElementById('panel').classList.toggle('hide')">☰ แผงข้อมูล</button>
+  <button class="glass" onclick="U=!U;render()">km/h · m ⇄ kts · ft</button>
+  <button class="glass" onclick="map.flyTo([13.75,100.5],6,{duration:1.2})">🇹🇭 ประเทศไทย</button>
+  <button class="glass" onclick="map.flyTo([20,45],2,{duration:1.4})">🌏 ทั่วโลก</button>
+</div>
+
+<script>
+if (!window.L) {
+  document.body.insertAdjacentHTML('beforeend', '<div id="msg"><div><b style="color:var(--text);font-size:16px">โหลดไลบรารีแผนที่ไม่ได้</b><br>ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วรีเฟรชหน้านี้</div></div>');
+  throw new Error('Leaflet not loaded');
+}
+/* ---------- Data ---------- */
+const AP = {
+  BKK:[13.69,100.7501,'สุวรรณภูมิ'], DMK:[13.9126,100.6067,'ดอนเมือง'], CNX:[18.7668,98.9626,'เชียงใหม่'],
+  HKT:[8.1132,98.3169,'ภูเก็ต'], KKC:[16.4666,102.7837,'ขอนแก่น'], HDY:[6.9332,100.393,'หาดใหญ่'],
+  UTH:[17.3864,102.7882,'อุดรธานี'], CEI:[19.9523,99.8829,'เชียงราย'], USM:[9.5478,100.0623,'สมุย'],
+  KBV:[8.0991,98.9862,'กระบี่'], SIN:[1.3644,103.9915,'สิงคโปร์'], NRT:[35.772,140.3929,'โตเกียว']
+};
+const AL = {
+  TG:['การบินไทย','#7C3AED'], FD:['ไทยแอร์เอเชีย','#EF4444'], PG:['บางกอกแอร์เวย์ส','#0284C7'],
+  DD:['นกแอร์','#FACC15'], SL:['ไทยไลอ้อนแอร์','#DC2626'], VZ:['ไทยเวียตเจ็ท','#F97316'],
+  SQ:['สิงคโปร์แอร์ไลน์','#EAB308'], JL:['เจแปนแอร์ไลน์','#E11D48']
+};
+const DB = [
+  ['TG102','BKK','CNX',.45,10360,820,'En Route'], ['FD3432','DMK','HKT',.62,10970,835,'En Route'],
+  ['PG124','BKK','USM',.35,8840,740,'On Time'],   ['DD8406','DMK','KKC',.72,9450,790,'On Time'],
+  ['FD3254','KKC','DMK',.38,9150,780,'En Route'], ['VZ201','BKK','KKC',.55,8900,775,'On Time'],
+  ['SL508','DMK','CEI',.5,10050,810,'Delayed'],   ['VZ214','BKK','KBV',.28,9750,800,'En Route'],
+  ['TG261','BKK','HDY',.8,8200,760,'On Time'],    ['FD3398','DMK','UTH',.4,9150,785,'On Time'],
+  ['TG640','BKK','NRT',.22,11280,890,'En Route'], ['SQ705','BKK','SIN',.58,11580,865,'On Time']
+];
+const ROUTES = [
+  {id:'ARL',code:'ARL',name:'Airport Rail Link สุวรรณภูมิ ↔ พญาไท',fare:'15–45 บาท',freq:10,color:'#E11D48',stops:[
+    ['สุวรรณภูมิ',13.6931,100.7521],['ลาดกระบัง',13.7276,100.7484],['หัวหมาก',13.738,100.6451],['มักกะสัน',13.751,100.5612],['พญาไท',13.7568,100.5348]]},
+  {id:'A1',code:'A1',name:'รถเมล์สนามบิน A1 ดอนเมือง ↔ หมอชิต',fare:'30 บาท',freq:8,color:'#10B981',stops:[
+    ['ดอนเมือง',13.9126,100.6067],['หลักสี่',13.8868,100.5835],['เซ็นทรัลลาดพร้าว',13.8161,100.5612],['BTS หมอชิต',13.8025,100.5538]]},
+  {id:'BKK-DMK',code:'BKK-DMK',name:'รถรับส่งฟรี สุวรรณภูมิ ↔ ดอนเมือง',fare:'ฟรี (แสดง Boarding Pass)',freq:20,color:'#F59E0B',stops:[
+    ['สุวรรณภูมิ',13.69,100.7501],['ทางด่วนศรีรัช',13.782,100.585],['ดอนเมือง',13.9126,100.6067]]}
+];
+
+/* ---------- Math ---------- */
+const R = Math.PI / 180;
+function km(a, b, c, d) {
+  const x = Math.sin((c - a) * R / 2) ** 2 + Math.cos(a * R) * Math.cos(c * R) * Math.sin((d - b) * R / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(x));
+}
+function bearing(a, b, c, d) {
+  const y = Math.sin((d - b) * R) * Math.cos(c * R);
+  const x = Math.cos(a * R) * Math.sin(c * R) - Math.sin(a * R) * Math.cos(c * R) * Math.cos((d - b) * R);
+  return (Math.atan2(y, x) / R + 360) % 360;
+}
+
+/* ---------- State ---------- */
+const map = L.map('map', {center: [13.75, 100.5], zoom: 6, zoomControl: false, attributionControl: false});
+map.createPane('land').style.zIndex = 150;
+[
+  [[70,-165],[72,-125],[68,-95],[72,-80],[60,-65],[47,-53],[44,-66],[35,-76],[25,-80],[30,-90],[26,-97],[18,-95],[21,-87],[15,-83],[9,-79],[8,-83],[15,-95],[20,-105],[31,-115],[23,-110],[34,-120],[48,-125],[58,-137],[60,-150],[56,-165],[65,-168]],
+  [[83,-35],[76,-18],[66,-35],[60,-44],[70,-55],[78,-70]],
+  [[12,-72],[10,-62],[5,-52],[-5,-35],[-23,-41],[-35,-57],[-41,-62],[-54,-68],[-52,-75],[-37,-73],[-18,-70],[-5,-81],[2,-79],[8,-77]],
+  [[36,-9],[43,-9],[48,-5],[51,2],[57,8],[55,12],[60,5],[71,25],[70,45],[73,70],[77,105],[72,130],[69,170],[65,178],[60,160],[55,163],[52,156],[45,140],[39,128],[35,126],[39,121],[31,122],[22,114],[21,108],[12,109],[9,105],[1,104],[8,98],[16,94],[22,91],[8,77],[20,72],[25,66],[25,57],[30,48],[24,52],[22,59],[13,45],[28,35],[36,36],[37,27],[41,29],[45,34],[40,22],[38,15],[44,9],[37,-1]],
+  [[36,-6],[37,10],[31,32],[22,37],[12,43],[11,51],[-2,41],[-15,40],[-26,33],[-35,20],[-30,17],[-17,12],[-5,12],[4,9],[5,-8],[15,-17],[21,-17],[28,-12],[35,-6]],
+  [[-11,132],[-12,142],[-25,153],[-38,147],[-35,138],[-32,115],[-22,114],[-14,127]]
+].forEach(c => L.polygon(c, {pane: 'land', interactive: false, stroke: true, color: '#2a4f86', weight: 1, fillColor: '#16305a', fillOpacity: 1}).addTo(map));
+// Free dark basemap (no API key): Esri Dark Gray, with OpenStreetMap (inverted to dark) as backup
+const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+const base = L.tileLayer(esri + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom: 16, maxZoom: 18}).addTo(map);
+const labels = L.tileLayer(esri + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom: 16, maxZoom: 18}).addTo(map);
+let tileFails = 0;
+base.on('tileerror', () => {
+  if (++tileFails === 4) {
+    map.removeLayer(base); map.removeLayer(labels);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18}).addTo(map);
+    document.getElementById('map').classList.add('osm');
+  }
+});
+
+let flights = DB.map(r => {
+  const o = AP[r[1]], d = AP[r[2]];
+  return {id: r[0], al: r[0].slice(0, 2), o: r[1], d: r[2], p: r[3], alt: r[4], spd: r[5], st: r[6], lat: 0, lon: 0, hd: 0, live: false};
+});
+let sel = null, curTab = 'radar', selRoute = null;
+const marks = {}, trailLayer = L.layerGroup().addTo(map);
+
+function place(f) {
+  if (f.live) return;
+  const o = AP[f.o], d = AP[f.d];
+  f.lat = o[0] + (d[0] - o[0]) * f.p;
+  f.lon = o[1] + (d[1] - o[1]) * f.p;
+  f.hd = Math.round(bearing(f.lat, f.lon, d[0], d[1]));
+}
+flights.forEach(place);
+
+/* ---------- Map layers ---------- */
+Object.entries(AP).forEach(([k, v]) => {
+  L.marker([v[0], v[1]], {icon: L.divIcon({className: '', html: `<span class="ap">${k}</span>`, iconSize: [40, 18], iconAnchor: [20, 9]})})
+    .on('click', () => airport(k)).addTo(map);
+});
+
+function planeIcon(f) {
+  const on = sel === f.id;
+  const col = on ? '#F59E0B' : (AL[f.al] ? AL[f.al][1] : '#38BDF8');
+  return L.divIcon({
+    className: '', iconSize: [32, 32], iconAnchor: [16, 16],
+    html: `<svg class="plane" style="transform:rotate(${f.hd}deg);${on ? 'transform:rotate(' + f.hd + 'deg) scale(1.3)' : ''}" width="28" height="28" viewBox="0 0 24 24" fill="${col}" stroke="#0B1B3A" stroke-width="1.2"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>${on ? `<span class="tag sel">${f.id}</span>` : ''}`
+  });
+}
+let flt = 'all', bAp = 'BKK', bDir = 'dep', U = false, favs = [];
+try { favs = JSON.parse(localStorage.getItem('st_favs') || '[]'); } catch (e) {}
+const THS = ['BKK', 'DMK', 'CNX', 'HKT', 'KKC', 'HDY', 'UTH', 'CEI', 'USM', 'KBV'];
+const dom = f => THS.includes(f.o) && THS.includes(f.d);
+const match = f => flt === 'all' || (flt === 'live' ? f.live : flt === 'dom' ? dom(f) : ((f.av || !f.live) && !dom(f)));
+const vis = () => flights.filter(match);
+const fs = f => U ? `${Math.round(f.spd * .54)} kts` : `${f.spd} km/h`;
+const fa = f => U ? `${Math.round(f.alt * 3.281).toLocaleString()} ft` : `${f.alt.toLocaleString()} m`;
+function drawFlights() {
+  flights.forEach(f => {
+    if (!marks[f.id]) marks[f.id] = L.marker([f.lat, f.lon], {icon: planeIcon(f)}).on('click', () => pick(f.id));
+    else marks[f.id].setLatLng([f.lat, f.lon]).setIcon(planeIcon(f));
+    const on = map.hasLayer(marks[f.id]);
+    if (match(f) && !on) marks[f.id].addTo(map);
+    if (!match(f) && on) map.removeLayer(marks[f.id]);
+  });
+}
+drawFlights();
+
+const buses = [];
+ROUTES.forEach(r => {
+  L.polyline(r.stops.map(s => [s[1], s[2]]), {color: r.color, weight: 3, opacity: .6}).addTo(map);
+  r.stops.forEach(s => L.circleMarker([s[1], s[2]], {radius: 4, color: '#fff', weight: 1.5, fillColor: r.color, fillOpacity: 1}).bindTooltip(s[0]).addTo(map));
+  const v = {r, p: .3, dir: 1, m: L.marker([0, 0], {icon: L.divIcon({className: '', iconSize: [28, 28], iconAnchor: [14, 14], html: `<div class="bus" style="background:${r.color}">${r.code.slice(0, 3)}</div>`})}).on('click', () => route(r.id)).addTo(map)};
+  buses.push(v);
+});
+function busPos(v) {
+  const s = v.r.stops, n = s.length - 1, x = Math.min(n - .0001, v.p * n), i = Math.floor(x), t = x - i;
+  const next = v.dir > 0 ? s[i + 1] : s[i];
+  v.lat = s[i][1] + (s[i + 1][1] - s[i][1]) * t;
+  v.lon = s[i][2] + (s[i + 1][2] - s[i][2]) * t;
+  v.next = next[0];
+  v.eta = Math.max(1, Math.round((v.dir > 0 ? 1 - t : t) * 6 + 1));
+  v.m.setLatLng([v.lat, v.lon]);
+}
+buses.forEach(busPos);
+
+/* ---------- Live ADS-B (falls back silently to built-in flights) ---------- */
+async function live() {
+  try {
+    const c = map.getCenter();
+    const r = await fetch(`https://api.airplanes.live/v2/point/${c.lat.toFixed(2)}/${c.lng.toFixed(2)}/250`);
+    if (!r.ok) return;
+    const j = await r.json();
+    const list = (j.ac || []).filter(a => typeof a.lat === 'number' && typeof a.lon === 'number' && a.alt_baro !== 'ground').slice(0, 60);
+    if (!list.length) return;
+    flights.filter(f => f.live && !f.av).forEach(f => { if (marks[f.id]) map.removeLayer(marks[f.id]); delete marks[f.id]; });
+    const fresh = list.map(a => {
+      const id = (a.flight || a.r || a.hex).trim();
+      return {id, al: id.slice(0, 2), live: true, o: '', d: '', p: .5, lat: a.lat, lon: a.lon, hd: Math.round(a.track || 0),
+        alt: Math.round((typeof a.alt_baro === 'number' ? a.alt_baro : 30000) * .3048), spd: Math.round((a.gs || 430) * 1.852), st: 'En Route'};
+    });
+    flights = [...flights.filter(f => !f.live || f.av), ...fresh.filter(a => !flights.some(x => x.av && x.id === a.id))];
+    document.getElementById('src').textContent = 'ADS-B สด (airplanes.live) + จำลอง';
+    drawFlights(); render();
+  } catch (e) {}
+}
+
+/* ---------- Tick ---------- */
+setInterval(() => {
+  flights.forEach(f => {
+    if (f.live) {
+      const dd = f.spd / 3600 / 111;
+      f.lat += Math.cos(f.hd * R) * dd; f.lon += Math.sin(f.hd * R) * dd;
+    } else {
+      const o = AP[f.o], d = AP[f.d];
+      f.p += f.spd / 3600 / Math.max(150, km(o[0], o[1], d[0], d[1]));
+      if (f.p > .98) f.p = .05;
+      place(f);
+    }
+    if (marks[f.id]) marks[f.id].setLatLng([f.lat, f.lon]);
+  });
+  buses.forEach(v => { v.p += .0045 * v.dir; if (v.p >= .98) { v.p = .98; v.dir = -1 } if (v.p <= .02) { v.p = .02; v.dir = 1 } busPos(v); });
+  if (sel) drawTrail();
+}, 1000);
+setInterval(live, 15000);
+setTimeout(live, 800);
+
+/* ---------- Selection ---------- */
+function drawTrail() {
+  trailLayer.clearLayers();
+  const f = flights.find(x => x.id === sel);
+  if (f && !f.live) L.polyline([[AP[f.o][0], AP[f.o][1]], [f.lat, f.lon]], {color: '#F59E0B', weight: 3.5}).addTo(trailLayer);
+  if (f && !f.live) L.polyline([[f.lat, f.lon], [AP[f.d][0], AP[f.d][1]]], {color: '#38BDF8', weight: 2, dashArray: '6 8', opacity: .7}).addTo(trailLayer);
+}
+function pick(id) {
+  sel = id; selRoute = null; curTab = 'radar';
+  const f = flights.find(x => x.id === id);
+  map.flyTo([f.lat, f.lon], Math.max(map.getZoom(), 7), {duration: 1});
+  drawFlights(); drawTrail(); tab('radar');
+}
+function home() { sel = null; trailLayer.clearLayers(); drawFlights(); map.flyTo([13.75, 100.5], 6); tab('radar'); }
+function airport(k) { bAp = k; map.flyTo([AP[k][0], AP[k][1]], 10, {duration: 1}); tab('board'); }
+function route(id) {
+  selRoute = id; sel = null; trailLayer.clearLayers(); drawFlights();
+  const r = ROUTES.find(x => x.id === id), m = r.stops[Math.floor(r.stops.length / 2)];
+  map.flyTo([m[1], m[2]], 12, {duration: 1}); tab('shuttle');
+}
+function tab(t) {
+  curTab = t;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  render();
+}
+
+/* ---------- API keys ---------- */
+let keys = {}, mtLayer = null;
+try { keys = JSON.parse(localStorage.getItem('st_keys') || '{}'); } catch (e) {}
+const msg = t => { document.getElementById('cfgmsg').textContent = t; };
+const val = id => document.getElementById(id).value.trim();
+function applyTiles() {
+  if (mtLayer) { map.removeLayer(mtLayer); mtLayer = null; }
+  if (keys.mt) {
+    [base, labels].forEach(l => map.hasLayer(l) && map.removeLayer(l));
+    mtLayer = L.tileLayer(`https://api.maptiler.com/maps/dataviz-dark/{z}/{x}/{y}.png?key=${encodeURIComponent(keys.mt)}`, {tileSize: 512, zoomOffset: -1, maxZoom: 18}).addTo(map);
+  } else {
+    [base, labels].forEach(l => !map.hasLayer(l) && l.addTo(map));
+  }
+}
+function cfg(on) {
+  document.getElementById('cfg').classList.toggle('on', on);
+  if (on) { document.getElementById('k-av').value = keys.av || ''; document.getElementById('k-mt').value = keys.mt || ''; msg(''); }
+}
+function saveKeys() {
+  keys = {av: val('k-av'), mt: val('k-mt')};
+  try { localStorage.setItem('st_keys', JSON.stringify(keys)); } catch (e) {}
+  applyTiles();
+  if (keys.av) liveAV(true); else msg('บันทึกแล้ว');
+}
+function clearKeys() {
+  keys = {};
+  try { localStorage.removeItem('st_keys'); } catch (e) {}
+  document.getElementById('k-av').value = ''; document.getElementById('k-mt').value = '';
+  applyTiles(); msg('ลบคีย์แล้ว');
+}
+async function liveAV(show) {
+  if (!keys.av) { if (show) msg('ยังไม่ได้ใส่ AviationStack Key'); return; }
+  if (show) msg('กำลังโหลดเที่ยวบินจาก AviationStack...');
+  let j = null;
+  for (const proto of ['https', 'http']) {   // แผนฟรีรองรับเฉพาะ http
+    try {
+      j = await (await fetch(`${proto}://api.aviationstack.com/v1/flights?access_key=${encodeURIComponent(keys.av)}&limit=100`)).json();
+      if (!(j.error && proto === 'https')) break;   // แผนฟรีปฏิเสธ https → ลองใหม่ด้วย http
+    } catch (e) {}
+  }
+  if (!j) { if (show) msg('เชื่อมต่อไม่ได้ (แผนฟรีใช้ได้เฉพาะ http จึงใช้ไม่ได้บนเว็บ https)'); return; }
+  if (j.error) {
+    const c = j.error.code, hint = {
+      https_access_restricted: 'แผนฟรีใช้ได้เฉพาะ http: ให้เปิดไฟล์จากเครื่องโดยตรง (file://) ไม่ใช่ผ่านเว็บ https หรืออัปเกรดแผน',
+      invalid_access_key: 'คีย์ไม่ถูกต้อง ตรวจว่าคัดลอกครบและไม่มีช่องว่าง',
+      usage_limit_reached: 'โควตาเดือนนี้หมดแล้ว',
+      function_access_restricted: 'แผนของคุณไม่รองรับข้อมูลนี้'
+    }[c];
+    if (show) msg((hint || 'AviationStack แจ้งว่า: ' + (j.error.message || c)) + ` [${c}]`);
+    return;
+  }
+  const seen = new Set();
+  const list = (j.data || []).filter(r => r.live && typeof r.live.latitude === 'number' && !r.live.is_ground).map(r => {
+    const id = (r.flight && (r.flight.iata || r.flight.icao)) || 'AV';
+    const o = (r.departure && r.departure.iata) || '', d = (r.arrival && r.arrival.iata) || '', st = String(r.flight_status || '');
+    return {id, al: ((r.airline && r.airline.iata) || id.slice(0, 2)).toUpperCase(), live: true, av: true, o, d, rt: `${o || '?'} → ${d || '?'}`, p: .5,
+      lat: r.live.latitude, lon: r.live.longitude, hd: Math.round(r.live.direction || 0), alt: Math.round(r.live.altitude || 9500),
+      spd: Math.round(r.live.speed_horizontal || 800), st: st === 'cancelled' ? 'Cancelled' : st === 'landed' ? 'Landed' : 'En Route'};
+  }).filter(f => !seen.has(f.id) && seen.add(f.id)).slice(0, 60);
+  if (!list.length) { if (show) msg('ไม่พบเที่ยวบินที่มีตำแหน่งสด (แผนฟรีมักไม่ส่งตำแหน่ง หรือโควตาหมด)'); return; }
+  const ids = new Set(list.map(f => f.id));
+  flights.filter(f => f.av || ids.has(f.id)).forEach(f => { if (marks[f.id]) { map.removeLayer(marks[f.id]); delete marks[f.id]; } });
+  flights = [...flights.filter(f => !(f.av || ids.has(f.id))), ...list];
+  document.getElementById('src').textContent = 'AviationStack + ADS-B + จำลอง';
+  drawFlights(); render();
+  if (show) msg(`โหลดสำเร็จ ${list.length} เที่ยวบิน`);
+}
+
+/* ---------- Extra views ---------- */
+function setF(k) { flt = k; drawFlights(); render(); }
+function fav(id) {
+  favs = favs.includes(id) ? favs.filter(x => x !== id) : [id, ...favs];
+  try { localStorage.setItem('st_favs', JSON.stringify(favs)); } catch (e) {}
+  render();
+}
+function board() {
+  const dep = bDir === 'dep', a = AP[bAp];
+  const rows = flights.filter(f => !f.live && (dep ? f.o : f.d) === bAp).map(f => {
+    const o = AP[f.o], d = AP[f.d], tot = Math.max(150, km(o[0], o[1], d[0], d[1]));
+    const t = new Date(Date.now() + (dep ? -f.p : 1 - f.p) * tot / f.spd * 3.6e6);
+    return {f, t: t.toLocaleTimeString('th-TH', {hour: '2-digit', minute: '2-digit'}), peer: dep ? f.d : f.o};
+  });
+  return `<div class="bento">
+    <div class="tile hero s6"><div class="row between">
+      <div><div class="val" style="font-size:28px;margin:0">${bAp}</div><div class="lab">${a[2]} · ${rows.length} เที่ยวบินที่ติดตาม</div></div>
+      <div class="pills" style="margin:0"><button class="${dep ? 'on' : ''}" onclick="bDir='dep';render()">ขาออก</button><button class="${dep ? '' : 'on'}" onclick="bDir='arr';render()">ขาเข้า</button></div></div></div>
+    <div class="tile s6"><div class="pills" style="margin:0">${Object.keys(AP).map(k => `<button class="${k === bAp ? 'on' : ''}" onclick="bAp='${k}';render()">${k}</button>`).join('')}</div></div>
+    ${rows.length ? rows.map(r => `<button class="tile s3" onclick="pick('${r.f.id}')">
+      <div class="row between"><b class="mono" style="font-size:20px;color:var(--amber)">${r.t}</b>${chip(r.f.st)}</div>
+      <div class="val" style="font-size:14px">${r.f.id}</div>
+      <div class="lab" style="margin-top:2px">${dep ? 'ไป' : 'จาก'} ${r.peer} · ${AP[r.peer][2]}</div></button>`).join('')
+      : '<div class="tile s6 lab" style="text-align:center;padding:24px">ยังไม่มีเที่ยวบินที่ติดตามสำหรับสนามบินนี้</div>'}
+  </div>`;
+}
+function saved() {
+  const l = flights.filter(f => favs.includes(f.id));
+  return `<div class="bento">${l.length ? l.map(f => `<button class="tile s3" onclick="pick('${f.id}')">
+    <div class="row between"><div class="badge" style="background:${AL[f.al] ? AL[f.al][1] : '#10B981'}">${f.al}</div>${chip(f.st)}</div>
+    <div class="val" style="font-size:14px">${f.id}</div>
+    <div class="mono" style="font-size:12px;color:var(--sky)">${f.rt || (f.live ? 'LIVE' : f.o + ' → ' + f.d)}</div></button>`).join('')
+    : '<div class="tile s6" style="text-align:center;padding:28px"><div style="font-size:28px">♡</div><div class="lab" style="margin-top:6px">เปิดเที่ยวบินแล้วกด ♡ เพื่อบันทึกไว้ติดตาม</div></div>'}</div>`;
+}
+
+/* ---------- Bento views ---------- */
+const chip = s => `<span class="chip ${s === 'Delayed' ? 'warn' : s === 'Cancelled' ? 'bad' : 'ok'}">${s}</span>`;
+const alName = f => AL[f.al] ? AL[f.al][0] : (f.live ? 'เที่ยวบินสด ADS-B' : f.al);
+
+function detail(f) {
+  const col = AL[f.al] ? AL[f.al][1] : '#10B981';
+  let route = '', extra = '';
+  if (!f.live) {
+    const o = AP[f.o], d = AP[f.d], pct = Math.round(Math.min(1, f.p) * 100);
+    const dist = Math.round(km(f.lat, f.lon, d[0], d[1])), mins = Math.max(1, Math.round(dist / Math.max(250, f.spd) * 60));
+    const eta = mins >= 60 ? `${Math.floor(mins / 60)} ชม. ${mins % 60} น.` : `${mins} นาที`;
+    route = `<div class="row between" style="gap:12px">
+      <div><div class="val" style="font-size:28px;margin:0">${f.o}</div><div class="lab">${o[2]}</div></div>
+      <div style="flex:1"><div class="bar"><i style="width:${pct}%"></i></div><div class="lab" style="text-align:center;margin-top:6px;color:var(--amber)">${pct}%</div></div>
+      <div style="text-align:right"><div class="val" style="font-size:28px;margin:0">${f.d}</div><div class="lab">${d[2]}</div></div></div>`;
+    extra = `<div class="tile amber s3"><div class="lab">ถึง ${f.d} ในอีก</div><div class="val" style="font-size:20px">${eta}</div></div>
+      <div class="tile s3"><div class="lab">ระยะทางที่เหลือ</div><div class="val" style="font-size:20px;color:var(--sky)">${dist.toLocaleString()} km</div></div>`;
+  } else {
+    route = `<div class="lab">${f.rt ? 'เส้นทาง ' + f.rt + ' · ตำแหน่งจริงจาก AviationStack' : 'ตำแหน่งสดจากเรดาร์ ADS-B (ไม่ทราบต้นทาง/ปลายทาง)'}</div>`;
+  }
+  return `<div class="bento">
+    <button class="tile s3 row" onclick="home()">← กลับหน้ารวมเรดาร์</button>
+    <button class="tile s2" style="text-align:center" onclick="navigator.clipboard&&navigator.clipboard.writeText(location.href.split('#')[0]+'#'+encodeURIComponent('${f.id}'))">แชร์ลิงก์</button>
+    <button class="tile s1" style="text-align:center;padding:0;font-size:18px;color:${favs.includes(f.id) ? 'var(--bad)' : 'var(--mut)'}" onclick="fav('${f.id}')">${favs.includes(f.id) ? '♥' : '♡'}</button>
+    <div class="tile hero s6" style="display:grid;gap:16px">
+      <div class="row between"><div class="row"><div class="badge" style="background:${col}">${f.al}</div>
+        <div><div class="val" style="font-size:20px;margin:0">${f.id}</div><div class="lab">${alName(f)}</div></div></div>${chip(f.st)}</div>
+      ${route}</div>
+    <div class="tile s2"><div class="lab">ความสูง</div><div class="val">${fa(f)}</div></div>
+    <div class="tile s2"><div class="lab">ความเร็ว</div><div class="val">${fs(f)}</div></div>
+    <div class="tile s2"><div class="lab">ทิศทาง</div><div class="val"><span style="display:inline-block;transform:rotate(${f.hd}deg)">↑</span> ${f.hd}°</div></div>
+    ${extra}
+    <div class="tile s6"><div class="lab">พิกัด GPS</div><div class="val" style="font-size:14px">${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}</div></div>
+  </div>`;
+}
+
+function radar() {
+  const th = Object.entries(AP).filter(([k]) => !['SIN', 'NRT'].includes(k));
+  return `<div class="bento">
+    <div class="tile blue s3"><div class="lab">เที่ยวบินบนเรดาร์</div><div class="val" style="font-size:36px">${vis().length}</div></div>
+    <button class="tile amber s3" onclick="tab('shuttle')"><div class="lab">รถรับส่งที่วิ่งอยู่</div><div class="val" style="font-size:36px">${buses.length}</div></button>
+    <div class="tile s6"><div class="lab">สนามบินในประเทศไทย</div><div class="pills">${th.map(([k]) => `<button onclick="airport('${k}')">${k}</button>`).join('')}</div></div>
+    <div class="tile s6"><div class="pills" style="margin:0">${[['all', 'ทั้งหมด'], ['dom', 'ในประเทศ'], ['intl', 'ต่างประเทศ'], ['live', 'สด ADS-B']].map(([k, t]) => `<button class="${flt === k ? 'on' : ''}" onclick="setF('${k}')">${t}</button>`).join('')}</div></div>
+    ${vis().slice(0, 18).map((f, i) => `<button class="tile ${i === 0 ? 's6' : 's3'}" onclick="pick('${f.id}')">
+      <div class="row between"><div class="badge" style="background:${AL[f.al] ? AL[f.al][1] : '#10B981'}">${f.al}</div>${chip(f.st)}</div>
+      <div class="val" style="font-size:14px">${f.id}</div>
+      <div class="mono" style="font-size:12px;color:var(--sky)">${f.rt || (f.live ? 'LIVE' : f.o + ' → ' + f.d)}</div>
+      <div class="lab" style="margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${alName(f)} · ${fs(f)}</div></button>`).join('')}
+  </div>`;
+}
+
+function shuttle() {
+  return `<div class="bento">${ROUTES.map(r => {
+    const v = buses.find(b => b.r.id === r.id), on = selRoute === r.id;
+    return `<button class="tile s6" style="${on ? 'border-color:' + r.color : ''}" onclick="route('${r.id}')">
+      <div class="row" style="align-items:flex-start"><span class="badge" style="background:${r.color};width:auto;padding:0 8px">${r.code}</span>
+      <div><div style="font-size:13px;font-weight:600">${r.name}</div><div class="lab">ค่าโดยสาร ${r.fare} · ออกทุก ${r.freq} นาที</div></div></div>
+      <div class="row between" style="margin-top:10px;font-size:12px"><span style="color:var(--ok)">● ป้ายถัดไป: ${v.next}</span><b class="mono" style="color:var(--amber)">ETA ${v.eta} น.</b></div>
+      ${on ? `<div class="lab" style="margin-top:8px">${r.stops.map((s, i) => `${i + 1}. ${s[0]}`).join('<br>')}</div>` : ''}</button>`;
+  }).join('')}</div>`;
+}
+
+function render() {
+  const el = document.getElementById('body');
+  const keep = el.scrollTop;
+  const f = sel && flights.find(x => x.id === sel);
+  el.innerHTML = curTab === 'shuttle' ? shuttle() : curTab === 'board' ? board() : curTab === 'saved' ? saved() : (f ? detail(f) : radar());
+  el.scrollTop = keep;
+}
+setInterval(() => { if (curTab === 'shuttle' || sel) render(); }, 2000);
+
+/* ---------- Search ---------- */
+const q = document.getElementById('q'), res = document.getElementById('res');
+q.addEventListener('input', () => {
+  const s = q.value.trim().toLowerCase();
+  if (!s) { res.style.display = 'none'; return; }
+  const out = [];
+  flights.forEach(f => { if (f.id.toLowerCase().includes(s) || f.o.toLowerCase().includes(s) || f.d.toLowerCase().includes(s) || alName(f).includes(s)) out.push([`${f.id} · ${alName(f)}`, f.rt || (f.live ? 'LIVE' : `${f.o} → ${f.d}`), `pick('${f.id}')`]); });
+  Object.entries(AP).forEach(([k, v]) => { if (k.toLowerCase().includes(s) || v[2].includes(s)) out.push([`${k} · ${v[2]}`, 'สนามบิน', `airport('${k}')`]); });
+  ROUTES.forEach(r => { if (r.code.toLowerCase().includes(s) || r.name.toLowerCase().includes(s)) out.push([`${r.code} · ${r.name}`, 'รถรับส่ง', `route('${r.id}')`]); });
+  res.innerHTML = out.length ? out.slice(0, 8).map(o => `<button onclick="${o[2]};res.style.display='none'">${o[0]}<small>${o[1]}</small></button>`).join('') : '<div style="padding:16px;color:var(--mut);font-size:13px">ไม่พบผลลัพธ์ ลองค้นหา TG102, BKK, CNX หรือ A1</div>';
+  res.style.display = 'block';
+});
+document.addEventListener('click', e => { if (!e.target.closest('.searchbox')) res.style.display = 'none'; });
+
+if (location.hash.length > 1) {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (flights.some(f => f.id === id)) pick(id);
+}
+applyTiles();
+liveAV();
+render();
+</script>
+</body>
+</html>
