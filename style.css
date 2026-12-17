@@ -1,0 +1,74 @@
+:root{--panel:rgba(11,27,58,.88);--tile:rgba(2,6,23,.5);--line:rgba(56,189,248,.16);--text:#e8eefc;--mut:#8ea0c4;--blue:#1E6FFF;--sky:#38BDF8;--amber:#F59E0B;--ok:#34d399;--bad:#fb7185}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#050b1c;color:var(--text);font-family:Prompt,'Noto Sans Thai','Leelawadee UI',Tahoma,system-ui,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.mono{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace}
+#map{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;background:
+  radial-gradient(1.5px 1.5px at 12% 22%,#fff9,transparent),radial-gradient(1px 1px at 78% 14%,#fff8,transparent),
+  radial-gradient(1.5px 1.5px at 88% 68%,#fff9,transparent),radial-gradient(1px 1px at 34% 82%,#fff8,transparent),
+  radial-gradient(1px 1px at 62% 40%,#fff6,transparent),radial-gradient(1px 1px at 22% 58%,#fff6,transparent),
+  radial-gradient(1px 1px at 52% 8%,#fff7,transparent),radial-gradient(1px 1px at 94% 34%,#fff6,transparent),
+  radial-gradient(ellipse at 50% 45%,#0d2247 0%,#050b1c 75%)}
+#map:active{cursor:grabbing}
+.glass{background:var(--panel);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);box-shadow:0 16px 40px -8px rgba(2,6,23,.65)}
+
+#top{position:fixed;z-index:30;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:8px;pointer-events:none}
+#top>*{pointer-events:auto}
+.logo{height:48px;padding:0 14px;border-radius:18px;display:flex;align-items:center;gap:8px;font-weight:700}
+.logo i{width:30px;height:30px;border-radius:10px;background:linear-gradient(135deg,var(--blue),var(--sky));display:grid;place-items:center;font-style:normal}
+.searchbox{position:relative;flex:1;max-width:520px}
+#q{width:100%;height:48px;border-radius:18px;padding:0 16px;color:var(--text);font:inherit;font-size:14px;outline:none}
+#q:focus{border-color:var(--sky)}
+#res{position:absolute;top:54px;left:0;right:0;border-radius:18px;padding:6px;max-height:55vh;overflow:auto;display:none}
+#res button{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:12px;font-size:13px}
+#res button:hover{background:rgba(56,189,248,.12)}
+#res small{display:block;color:var(--mut);font-size:11px}
+
+#panel{position:fixed;z-index:20;left:12px;top:72px;bottom:12px;width:min(470px,calc(100% - 24px));border-radius:28px;display:flex;flex-direction:column;overflow:hidden}
+#tabs{display:flex;gap:4px;padding:10px;border-bottom:1px solid var(--line)}
+#tabs button{flex:1;height:38px;border-radius:14px;font-size:12px;font-weight:600;color:var(--mut);white-space:nowrap}
+#tabs button.on{background:var(--blue);color:#fff}
+#body{flex:1;overflow:auto;padding:12px}
+@media(max-width:767px){
+  #panel{top:auto;left:0;right:0;bottom:0;width:100%;height:46vh;border-radius:28px 28px 0 0}
+  .logo b{display:none}
+}
+
+.bento{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.tile{min-width:0;border-radius:22px;padding:14px;background:var(--tile);border:1px solid var(--line);text-align:left}
+button.tile{transition:transform .15s,border-color .15s}
+button.tile:hover{border-color:rgba(56,189,248,.6)}
+button.tile:active{transform:scale(.97)}
+.hero{background:linear-gradient(135deg,#0B1B3A,#1E3A8A);border-radius:26px}
+.amber{background:var(--amber);color:#0B1B3A;border:0}
+.blue{background:var(--blue);border:0}
+.s1{grid-column:span 1}.s2{grid-column:span 2}.s3{grid-column:span 3}.s4{grid-column:span 4}.s6{grid-column:span 6}
+.lab{font-size:11px;opacity:.7}
+.val{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-weight:700;margin-top:6px}
+.chip{display:inline-block;padding:2px 8px;border-radius:8px;font-size:10px;font-weight:700;font-family:'JetBrains Mono',ui-monospace,monospace}
+.ok{background:rgba(52,211,153,.18);color:var(--ok)}.warn{background:rgba(245,158,11,.2);color:var(--amber)}.bad{background:rgba(251,113,133,.18);color:var(--bad)}
+.badge{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font:700 11px 'JetBrains Mono',ui-monospace,monospace;color:#fff;flex:none}
+.row{display:flex;align-items:center;gap:8px}.between{justify-content:space-between}
+.pills{display:flex;gap:6px;overflow-x:auto;margin-top:8px}
+.pills.wrap{flex-wrap:wrap;overflow:visible}
+.pills button{padding:6px 10px;border-radius:12px;background:rgba(148,163,184,.16);font:700 12px 'JetBrains Mono',ui-monospace,monospace;flex:none}
+.pills button:hover,.pills button.on{background:var(--blue);color:#fff}
+.bar{height:6px;border-radius:9px;background:rgba(255,255,255,.15);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--sky),var(--amber))}
+
+#ctl{position:fixed;z-index:20;right:12px;bottom:16px;display:flex;flex-direction:column;gap:8px}
+#ctl button{height:44px;padding:0 14px;border-radius:16px;font-size:13px;font-weight:600}
+@media(max-width:767px){#ctl{bottom:calc(46vh + 12px)}}
+#cfg{position:fixed;inset:0;z-index:60;display:none;place-items:center;background:rgba(2,6,23,.7);padding:16px}
+#cfg.on{display:grid}#cfg .box{width:min(460px,100%);border-radius:26px;padding:20px;max-height:90vh;overflow:auto}
+.fld{width:100%;height:42px;border-radius:12px;padding:0 12px;background:rgba(2,6,23,.6);border:1px solid var(--line);color:var(--text);font:12px 'JetBrains Mono',ui-monospace,monospace;margin:4px 0 10px;outline:none}
+select.fld{color-scheme:dark}
+.fld:focus{border-color:var(--sky)}
+.btn{height:40px;padding:0 16px;border-radius:13px;font-size:13px;font-weight:600;background:rgba(148,163,184,.18)}.btn.p{background:var(--blue);color:#fff}
+button:focus-visible,#q:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+#panel.hide{display:none}#panel.hide~#ctl{bottom:16px}
+#gm{position:fixed;z-index:55;top:72px;right:12px;bottom:12px;width:min(520px,calc(100% - 24px));border-radius:24px;padding:12px;display:none;flex-direction:column;gap:8px}
+#gm.on{display:flex}
+#gmmap{flex:1;min-height:220px;border-radius:16px;background:#0B1B3A}
+#navsug button{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:10px;font-size:12px}
+#navsug button:hover{background:rgba(56,189,248,.12)}

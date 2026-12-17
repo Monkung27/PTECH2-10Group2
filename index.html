@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SkyTrack v8 Globe + Google Maps Navigation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="map"></canvas>
+
+<div id="top">
+  <button class="glass logo" onclick="home()"><i>✈</i><b>SkyTrack</b></button>
+  <div class="searchbox">
+    <input id="q" class="glass" placeholder="ค้นหาเที่ยวบิน (TG102), สนามบิน (BKK), สายรถ (A1)..." autocomplete="off">
+    <div id="res" class="glass"></div>
+  </div>
+</div>
+
+<aside id="panel" class="glass">
+  <div id="tabs">
+    <button data-t="radar" class="on" onclick="tab('radar')">เรดาร์</button>
+    <button data-t="board" onclick="tab('board')">สนามบิน</button>
+    <button data-t="shuttle" onclick="tab('shuttle')">รถรับส่ง</button>
+    <button data-t="nav" onclick="tab('nav')">🧭 นำทาง</button>
+    <button data-t="saved" onclick="tab('saved')">♡</button>
+  </div>
+  <div id="body"></div>
+  <div style="padding:6px 14px;font-size:10px;color:var(--mut);border-top:1px solid var(--line)">แผนที่: <span id="tst">กำลังโหลดไทล์...</span> · ข้อมูลเครื่องบิน: <span id="src">จำลอง (กำลังเชื่อมต่อ ADS-B)</span></div>
+</aside>
+
+<div id="gm" class="glass">
+  <div class="row between"><b style="font-size:14px">เส้นทาง Google Maps</b><button class="btn" onclick="document.getElementById('gm').classList.remove('on')">✕</button></div>
+  <div id="gmmap"></div>
+  <div id="gmsum" class="lab" style="min-height:18px"></div>
+</div>
+
+<div id="cfg" onclick="if(event.target===this)cfg(false)"><div class="box glass">
+  <div class="row between" style="margin-bottom:14px"><b style="font-size:16px">ตั้งค่า API Key</b><button class="btn" onclick="cfg(false)">✕</button></div>
+  <label class="lab">AviationStack Key (เที่ยวบินพร้อมต้นทาง-ปลายทาง)</label>
+  <input id="k-av" class="fld" type="password" placeholder="วางคีย์ที่นี่" autocomplete="off">
+  <label class="lab">Google Maps API Key (เปิดใช้ Maps JavaScript API + Directions API) — ไม่ใส่ก็ใช้ปุ่ม "เปิด Google Maps" ได้</label>
+  <input id="k-gm" class="fld" type="password" placeholder="AIza..." autocomplete="off">
+  <p class="lab" style="line-height:1.6;margin-bottom:12px">คีย์เก็บไว้ในเบราว์เซอร์ของคุณเท่านั้น ไม่ได้เขียนลงไฟล์นี้ · คีย์ Google ฝั่งเว็บมองเห็นได้เสมอ จึงต้องไปจำกัดใน Google Cloud Console แบบ "HTTP referrers" ให้ตรงโดเมนของคุณ และจำกัดเฉพาะ API ที่ใช้ (ใช้ได้เมื่อโฮสต์บนโดเมนจริง ไม่ใช่ไฟล์ในเครื่อง) · แผนฟรีของ AviationStack มีโควตาจำกัด จึงโหลดเฉพาะตอนเปิดหน้า กดบันทึก หรือกดโหลดใหม่</p>
+  <div id="cfgmsg" style="min-height:20px;font-size:12px;color:var(--amber);margin-bottom:10px"></div>
+  <div class="row" style="flex-wrap:wrap"><button class="btn p" onclick="saveKeys()">บันทึก</button><button class="btn" onclick="liveAV(true)">โหลดเที่ยวบินใหม่</button><button class="btn" onclick="clearKeys()">ลบคีย์</button></div>
+</div></div>
+
+<div id="ctl">
+  <button class="glass" onclick="cfg(true)">🔑 ใส่ API Key</button>
+  <button class="glass" onclick="togglePanel()">☰ แผงข้อมูล</button>
+  <button class="glass" id="mapbtn" onclick="nextMap()">🛰 แผนที่: ดาวเทียม</button>
+  <button class="glass" onclick="U=!U;render()">km/h · m ⇄ kts · ft</button>
+  <button class="glass" id="spinbtn" onclick="toggleSpin()">⟳ หมุนโลก</button>
+  <button class="glass" onclick="stopSpin();fly(13.75,100.5,5,1.2)">🇹🇭 ประเทศไทย</button>
+  <button class="glass" onclick="stopSpin();fly(15,100.5,1,1.4)">🌏 ทั่วโลก</button>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
